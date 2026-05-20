@@ -1,0 +1,28 @@
+{
+  "name": "akapi",
+  "version": "0.0.1-dev",
+  "description": "Global University Rankings API & Scraper Service",
+  "main": "api.ts",
+  "author": "nFluDev <admin@nflu.dev>",
+  "private": true,
+  "scripts": {
+    "start": "tsx api.ts",
+    "scrape": "tsx scraper.ts",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "axios": "^1.16.1",
+    "cors": "^2.8.6",
+    "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^25.9.1",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.22.3",
+    "typescript": "^6.0.3"
+  }
+}

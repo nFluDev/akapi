@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Üniversite Veri Havuzu (THE Rankings)</title>
+    <style>
+        :root {
+            --primary: #fe4537;
+            --secondary: #4352ff;
+            --dark: #1a1a1a;
+            --light: #f8f9fa;
+            --accent: #00a651;
+            --purple: #662d91;
+        }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            margin: 0; padding: 0; background-color: var(--light); color: var(--dark);
+        }
+        nav {
+            background: white; padding: 1rem 2rem; display: flex; justify-content: space-between;
+            align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 100;
+        }
+        nav .logo { font-weight: 800; font-size: 1.2rem; color: var(--primary); }
+        nav a { text-decoration: none; color: var(--dark); font-weight: 600; margin-left: 20px; transition: 0.3s; }
+        nav a:hover { color: var(--secondary); }
+        nav a.active { color: var(--secondary); }
+
+        .container { max-width: 1400px; margin: 30px auto; padding: 0 20px; }
+        
+        .search-container {
+            display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;
+            background: white; padding: 20px; border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        select, input[type="text"] {
+            padding: 12px; border: 1px solid #ccc; border-radius: 4px; font-size: 16px;
+        }
+        input[type="text"] { flex: 2; min-width: 200px; }
+        select { flex: 1; min-width: 120px; }
+        button {
+            padding: 12px 24px; background-color: var(--secondary); color: white;
+            border: none; border-radius: 4px; cursor: pointer; font-size: 16px;
+        }
+
+        .university-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 20px;
+        }
+        .card {
+            background: white; padding: 20px; border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-top: 5px solid var(--secondary);
+        }
+        
+        .rank-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+        .badge {
+            padding: 4px 10px; border-radius: 20px; font-size: 0.75em; font-weight: bold;
+            background: #f0f0f0; color: #555;
+        }
+        .badge.world { background: var(--primary); color: white; }
+        .badge.impact { background: var(--accent); color: white; }
+        .badge.subject { background: var(--purple); color: white; }
+        
+        .pillar-scores {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px;
+            margin: 15px 0; background: #fdfdfd; padding: 10px; border: 1px solid #eee;
+            border-radius: 8px; font-size: 0.8em;
+        }
+        .pillar-item { text-align: center; }
+        .pillar-item b { display: block; font-size: 0.65em; color: #999; text-transform: uppercase; }
+        .pillar-item span { font-weight: bold; color: var(--dark); }
+
+        .stats-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+            font-size: 0.85em; margin-top: 15px; background: #f9f9ff;
+            padding: 10px; border-radius: 8px;
+        }
+        .stat-val { font-weight: bold; color: var(--secondary); }
+        .missing { color: #cc0000; font-style: italic; font-size: 0.8em; font-weight: normal !important; }
+
+        .sdg-box {
+            display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px;
+        }
+        .sdg-tag {
+            font-size: 0.7em; padding: 2px 6px; background: #fff; border: 1px solid #ddd;
+            border-radius: 4px; color: #444;
+        }
+
+        .loading { text-align: center; padding: 50px; font-size: 1.5em; color: #666; }
+    </style>
+</head>
+<body>
+    <nav>
+        <div class="logo">UNI-API</div>
+        <div class="links">
+            <a href="/">Dokümantasyon</a>
+            <a href="/the.html" class="active">THE Explorer</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="search-container">
+            <select id="yearSelect" onchange="render(allUniversities)">
+                <option value="">Yıl Seçin</option>
+            </select>
+            <select id="countrySelect" onchange="fetchUniversities()">
+                <option value="">Tüm Ülkeler</option>
+            </select>
+            <input type="text" id="searchInput" placeholder="Üniversite ara...">
+            <button onclick="fetchUniversities()">Filtrele</button>
+        </div>
+
+        <div id="results" class="university-grid"></div>
+    </div>
+
+    <script>
+        const KEY_LABELS = {
+            'world': 'Dünya Geneli',
+            'impact': 'Etki (Impact)',
+            'asia': 'Asya Sıralaması',
+            'young': 'Genç Üniversiteler',
+            'subject_cs': 'Bilgisayar Bilimleri',
+            'subject_eng': 'Mühendislik',
+            'subject_health': 'Sağlık & Tıp',
+            'subject_biz': 'İşletme & Ekonomi'
+        };
+
+        let allUniversities = [];
+
+        async function init() {
+            const [yRes, cRes] = await Promise.all([fetch('/api/the/years'), fetch('/api/the/countries')]);
+            const years = await yRes.json();
+            const countries = await cRes.json();
+
+            const ySelect = document.getElementById('yearSelect');
+            years.forEach(y => ySelect.add(new Option(y, y)));
+            ySelect.value = years[0];
+
+            const cSelect = document.getElementById('countrySelect');
+            countries.forEach(c => {
+                const opt = new Option(c, c);
+                if (c === 'Turkey') opt.selected = true;
+                cSelect.add(opt);
+            });
+
+            await fetchUniversities();
+        }
+
+        async function fetchUniversities() {
+            const country = document.getElementById('countrySelect').value;
+            const search = document.getElementById('searchInput').value;
+            const resDiv = document.getElementById('results');
+            resDiv.innerHTML = '<div class="loading">Küresel veri havuzu taranıyor...</div>';
+            
+            try {
+                const res = await fetch(`/api/the/universities?location=${country}&search=${search}`);
+                allUniversities = await res.json();
+                render(allUniversities);
+            } catch (e) {
+                resDiv.innerHTML = '<div class="loading">Veri yükleme hatası!</div>';
+            }
+        }
+
+        function getVal(val) {
+            if (!val || val === 'n/a') return '<span class="missing">err_dataNotFound</span>';
+            return `<span>${val}</span>`;
+        }
+
+        function render(data) {
+            const year = document.getElementById('yearSelect').value;
+            const resDiv = document.getElementById('results');
+            resDiv.innerHTML = '';
+            
+            if (data.length === 0) {
+                resDiv.innerHTML = '<div class="loading">Sonuç bulunamadı.</div>';
+                return;
+            }
+
+            data.forEach(u => {
+                const yearData = u.yearly_data[year];
+                if (!yearData) return;
+
+                const card = document.createElement('div');
+                card.className = 'card';
+                
+                const rankings = yearData.rankings || {};
+                const m = yearData.metrics || {};
+                const globalData = u.global_metadata || {};
+                
+                let rankingHtml = '';
+                Object.entries(rankings).forEach(([key, val]) => {
+                    const label = KEY_LABELS[key] || key;
+                    let cls = 'badge';
+                    if (key === 'world') cls += ' world';
+                    else if (key === 'impact') cls += ' impact';
+                    else if (key.startsWith('subject')) cls += ' subject';
+                    rankingHtml += `<span class="${cls}">${label}: ${val}</span> `;
+                });
+
+                let sdgHtml = '';
+                if (m.sdgs) {
+                    sdgHtml = '<div class="sdg-box">';
+                    Object.entries(m.sdgs).forEach(([k, v]) => {
+                        sdgHtml += `<div class="sdg-tag">${k}: ${v}</div>`;
+                    });
+                    sdgHtml += '</div>';
+                } else {
+                    sdgHtml = '<div class="sdg-box"><span class="missing">SDG Verisi: err_dataNotFound</span></div>';
+                }
+
+                const subjects = m.subjects_offered || globalData.subjects;
+
+                card.innerHTML = `
+                    <div class="rank-badges">${rankingHtml}</div>
+                    <h2 style="margin:5px 0; color:var(--secondary)">${u.name}</h2>
+                    <p style="color:#888; font-size:0.8em; margin:0">${u.location} • ${year} Verileri</p>
+                    
+                    <div class="pillar-scores">
+                        <div class="pillar-item"><b>Eğitim</b>${getVal(m.scores_teaching)}</div>
+                        <div class="pillar-item"><b>Araşt.</b>${getVal(m.scores_research)}</div>
+                        <div class="pillar-item"><b>Atıf</b>${getVal(m.scores_citations)}</div>
+                        <div class="pillar-item"><b>Sanayi</b>${getVal(m.scores_industry_income)}</div>
+                        <div class="pillar-item"><b>Ulus.</b>${getVal(m.scores_international_outlook)}</div>
+                    </div>
+
+                    <div class="stats-grid">
+                        <div>Öğrenci: <span class="stat-val">${getVal(m.stats_number_students)}</span></div>
+                        <div>K/E Oranı: <span class="stat-val">${getVal(m.stats_female_male_ratio)}</span></div>
+                        <div>Ulus. Ögr: <span class="stat-val">${getVal(m.stats_pc_intl_students)}</span></div>
+                        <div>Akad/Öğr: <span class="stat-val">${getVal(m.stats_student_staff_ratio)}</span></div>
+                    </div>
+
+                    ${sdgHtml}
+                    
+                    <div style="margin-top:15px; font-size:0.7em; color:#999; font-style:italic; min-height: 20px;">
+                        ${subjects ? subjects : '<span class="missing">Bölüm Bilgisi: err_dataNotFound</span>'}
+                    </div>
+                `;
+                resDiv.appendChild(card);
+            });
+
+            if (resDiv.innerHTML === '') {
+                resDiv.innerHTML = `<div class="loading">${year} yılı için bu filtrede veri bulunamadı.</div>`;
+            }
+        }
+
+        document.getElementById('searchInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') fetchUniversities();
+        });
+
+        init();
+    </script>
+</body>
+</html>
