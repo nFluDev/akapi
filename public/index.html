@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>UNI-API Dokümantasyon</title>
+    <style>
+        :root { --primary: #fe4537; --secondary: #4352ff; --dark: #1a1a1a; --light: #f8f9fa; --code: #272822; }
+        body { font-family: 'Inter', sans-serif; line-height: 1.6; color: var(--dark); background: var(--light); margin: 0; }
+        nav { background: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .container { max-width: 900px; margin: 40px auto; padding: 20px; background: white; border-radius: 12px; }
+        code { background: #eee; padding: 2px 6px; border-radius: 4px; font-family: monospace; }
+        pre { background: var(--code); color: #f8f8f2; padding: 20px; border-radius: 8px; overflow-x: auto; }
+        .param-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .param-table th, .param-table td { text-align: left; padding: 12px; border-bottom: 1px solid #eee; }
+    </style>
+</head>
+<body>
+    <nav>
+        <strong>UNI-API v0.0.1-dev</strong>
+        <div><a href="/the.html">THE Explorer</a></div>
+    </nav>
+    <div class="container">
+        <h1>Global Üniversite Veri API'si</h1>
+        <p>Bu API, Times Higher Education (THE) verilerini çeken, normalize eden ve filtreleme imkanı sunan profesyonel bir servistir.</p>
+
+        <h3>Endpoint: <code>/api/the/universities</code></h3>
+        <p>Tüm dünyadan üniversite verilerini sorgulayın.</p>
+        
+        <h4>Parametreler ve Metrikler</h4>
+        <table class="param-table">
+            <tr><th>Parametre</th><th>Açıklama</th></tr>
+            <tr><td><code>year</code></td><td>Data yılı (örn: 2025)</td></tr>
+            <tr><td><code>location</code></td><td>Ülke (örn: Turkey)</td></tr>
+            <tr><td><code>sortBy</code></td><td>Sıralama kriteri (örn: scores_teaching)</td></tr>
+        </table>
+        
+        <p><code>sortBy</code> için kullanabileceğiniz bazı metrikler: <code>scores_teaching</code>, <code>scores_research</code>, <code>scores_citations</code>, <code>scores_industry_income</code>, <code>stats_number_students</code>.</p>
+
+        <h3>Örnek İstekler (cURL)</h3>
+        <pre># Türkiye'de Araştırma Puanına Göre Sırala
+curl "http://localhost:3000/api/the/universities?location=Turkey&year=2025&sortBy=scores_research&order=desc"</pre>
+
+        <h3>Desteklenen Diller (Python Örneği)</h3>
+        <pre>import requests
+params = {"location": "Turkey", "year": "2025", "sortBy": "scores_teaching"}
+print(requests.get("http://localhost:3000/api/the/universities", params=params).json())</pre>
+    </div>
+</body>
+</html>
